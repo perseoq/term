@@ -202,6 +202,18 @@ fn term_id_prints_markdown_and_raw_when_piped() {
     assert!(output.status.success(), "stderr: {}", stderr(&output));
     assert_eq!(stdout(&output), expected);
 
+    let output = run(home, &["-r", "3"], None);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), expected);
+
+    let output = run(home, &["--query", "3"], None);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), expected);
+
+    let output = run(home, &["-q", "3", "-r"], None);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), expected);
+
     let output = run(home, &["99"], None);
     assert_eq!(output.status.code(), Some(1));
     assert!(stderr(&output).contains("No existe la entrada con id 99"));
@@ -243,6 +255,67 @@ fn list_filters_by_letter_and_lists_all_without_letter() {
     let output = run(home, &["list", "z"], None);
     assert_eq!(output.status.code(), Some(1));
     assert!(stderr(&output).contains("No hay entradas para la letra \"z\""));
+}
+
+#[test]
+fn flag_aliases_work_for_list_editor_and_e() {
+    let dir = TempDir::new().unwrap();
+    let home = dir.path();
+    fixture(home);
+    write_config(home, "true");
+
+    for args in [
+        vec!["list", "-l", "r"],
+        vec!["list", "--letter", "r"],
+        vec!["list", "--let", "r"],
+    ] {
+        let output = run(home, &args, None);
+        assert!(
+            output.status.success(),
+            "args {args:?}: {}",
+            stderr(&output)
+        );
+        assert_eq!(stdout(&output), "1  Rust\n2  Rust avanzado\n");
+    }
+
+    let output = run(home, &["-q", "rust"], None);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "1  Rust\n2  Rust avanzado\n");
+
+    let output = run(home, &["editor", "-e", "true"], None);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(
+        fs::read_to_string(home.join("config.json"))
+            .unwrap()
+            .contains("\"editor\": \"true\"")
+    );
+
+    let output = run(home, &["e", "-i", "3"], None);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+}
+
+#[test]
+fn new_accepts_long_and_abbreviated_flags() {
+    let dir = TempDir::new().unwrap();
+    let home = dir.path();
+    write_config(home, "true");
+
+    let output = run(
+        home,
+        &["new", "--letter", "r", "--file", "Largo"],
+        Some("\n"),
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(home.join("terms/r/Largo.md").exists());
+
+    let output = run(
+        home,
+        &["new", "--let", "a", "--fil", "Abreviado"],
+        Some("\n"),
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(home.join("terms/a/Abreviado.md").exists());
+    assert_eq!(read_index(home).len(), 2);
 }
 
 #[test]

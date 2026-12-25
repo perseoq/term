@@ -8,14 +8,22 @@ CLI en Rust para consultar y gestionar contenido markdown almacenado en `~/.term
 term "rust"                  # lista coincidencias por título/alias: id  título
 term "%contiene%"            # busca subcadena en título/alias y en el contenido
 term 3                       # imprime el markdown de la entrada 3
-term --raw 3                 # lo imprime sin renderizar
+term --raw 3                 # lo imprime sin renderizar (o -r)
 term list r                  # lista las entradas de la letra r
+term list -l r               # igual, con flag (también --letter)
 term list                    # lista todas las entradas
 term editor                  # elige el editor entre los instalados
-term editor nano             # elige el editor directamente
+term editor nano             # elige el editor directamente (o -e/--editor)
 term new -l r -f "Rust.md"   # crea el archivo, lo registra y lo abre en el editor
-term e 3                     # edita la entrada 3 con el editor elegido
+term new --letter r --file "Rust.md"  # forma larga equivalente
+term e 3                     # edita la entrada 3 con el editor elegido (o -i/--id)
 ```
+
+Las opciones aceptan sus formas corta y larga (`-r/--raw`, `-q/--query`,
+`-l/--letter`, `-f/--file`, `-e/--editor`, `-i/--id`), además de admitir
+abreviaturas inequívocas de las formas largas (`--let`, `--fil`, etc.).
+Las formas posicionales anteriores (`term list r`, `term editor nano`,
+`term e 3`) siguen funcionando.
 
 ### Búsqueda
 
