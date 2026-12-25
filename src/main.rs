@@ -3,6 +3,7 @@ mod commands;
 mod config;
 mod editor;
 mod index;
+mod links;
 mod math;
 mod mermaid;
 mod paths;

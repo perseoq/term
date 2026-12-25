@@ -1,8 +1,10 @@
+use std::collections::HashMap;
 use std::io::{self, IsTerminal, Write};
 
 use anyhow::Result;
 use termimad::{Alignment, FmtLine, FmtText, MadSkin};
 
+use crate::links::{self, LinkContext};
 use crate::math;
 use crate::mermaid;
 
@@ -75,13 +77,15 @@ pub fn render_ansi(content: &str, width: usize) -> (String, Vec<String>) {
     let width = if width == 0 { 80 } else { width };
     let skin = build_skin();
     let segments = split_segments(content);
+    let references = collect_references(&segments);
+    let mut link_ctx = LinkContext::new(content, references);
     let mut output = String::new();
     let mut warnings = Vec::new();
 
     for segment in segments {
         match segment {
             Segment::Markdown(chunk) => {
-                let processed = preprocess_markdown(&chunk);
+                let processed = preprocess_markdown(&chunk, &mut link_ctx);
                 let mut formatted = FmtText::from(&skin, &processed, Some(width));
                 force_tables_left(&mut formatted);
                 output.push_str(&formatted.to_string());
@@ -112,7 +116,7 @@ pub fn render_ansi(content: &str, width: usize) -> (String, Vec<String>) {
         }
     }
 
-    (output, warnings)
+    (link_ctx.apply(&output), warnings)
 }
 
 fn append_preformatted(output: &mut String, block: &str) {
@@ -239,6 +243,35 @@ fn split_segments(content: &str) -> Vec<Segment> {
     segments
 }
 
+/// Recoge las definiciones de referencia `[etiqueta]: url` de todos los
+/// segmentos markdown (ignorando bloques de código). La primera definición de
+/// una etiqueta es la que prevalece.
+fn collect_references(segments: &[Segment]) -> HashMap<String, String> {
+    let mut references = HashMap::new();
+    for segment in segments {
+        let Segment::Markdown(chunk) = segment else {
+            continue;
+        };
+        let mut fence: Option<Fence> = None;
+        for line in chunk.split_inclusive('\n') {
+            if let Some(active) = fence {
+                if is_closing_fence(line, active) {
+                    fence = None;
+                }
+                continue;
+            }
+            if let Some((opened, _)) = parse_opening_fence(line) {
+                fence = Some(opened);
+                continue;
+            }
+            if let Some((label, target)) = links::parse_reference_definition(line) {
+                references.entry(label).or_insert(target);
+            }
+        }
+    }
+    references
+}
+
 fn parse_display_math(lines: &[&str], start: usize) -> Option<(String, usize)> {
     let first = lines[start].trim_start();
     if let Some(after) = first.strip_prefix("$$") {
@@ -320,9 +353,10 @@ fn parse_bare_math_env(lines: &[&str], start: usize) -> Option<(String, usize)> 
     None
 }
 
-/// Preprocesa un bloque markdown: reemplaza matemáticas inline y respeta
-/// bloques de código e inline code.
-fn preprocess_markdown(markdown: &str) -> String {
+/// Preprocesa un bloque markdown: quita definiciones de referencia, reemplaza
+/// matemáticas inline, enlaces e imágenes, y respeta bloques de código e
+/// inline code.
+fn preprocess_markdown(markdown: &str, ctx: &mut LinkContext) -> String {
     let mut output = String::with_capacity(markdown.len());
     let mut fence: Option<Fence> = None;
 
@@ -339,13 +373,34 @@ fn preprocess_markdown(markdown: &str) -> String {
             output.push_str(line);
             continue;
         }
-        output.push_str(&replace_inline_math(line));
+        if links::parse_reference_definition(line).is_some() {
+            continue;
+        }
+        output.push_str(&replace_inline_markdown(line, ctx, true));
     }
 
     output
 }
 
-fn replace_inline_math(line: &str) -> String {
+fn render_link(ctx: &mut LinkContext, label: &str, target: &str) -> String {
+    let target = links::sanitize_target(target);
+    let processed_label = replace_inline_markdown(label, ctx, false);
+    let display_label = processed_label.trim();
+    if target.is_empty() {
+        return display_label.to_string();
+    }
+    let visible = links::visible_target(&target);
+    let display = if display_label.is_empty() {
+        visible.to_string()
+    } else if display_label == visible || display_label == target {
+        display_label.to_string()
+    } else {
+        format!("{display_label} ({visible})")
+    };
+    ctx.wrap_link(&display, &target)
+}
+
+fn replace_inline_markdown(line: &str, ctx: &mut LinkContext, allow_links: bool) -> String {
     let mut output = String::with_capacity(line.len());
     let mut index = 0usize;
 
@@ -416,6 +471,33 @@ fn replace_inline_math(line: &str) -> String {
                     index += end_rel;
                 } else {
                     output.push('$');
+                    index += 1;
+                }
+            }
+            '!' if allow_links && rest.starts_with("![") => {
+                if let Some(link) = links::parse_link_at(&rest[1..], ctx.references()) {
+                    output.push_str(&render_link(ctx, link.label, &link.target));
+                    index += 1 + link.consumed;
+                } else {
+                    output.push('!');
+                    index += 1;
+                }
+            }
+            '[' if allow_links => {
+                if let Some(link) = links::parse_link_at(rest, ctx.references()) {
+                    output.push_str(&render_link(ctx, link.label, &link.target));
+                    index += link.consumed;
+                } else {
+                    output.push('[');
+                    index += 1;
+                }
+            }
+            '<' if allow_links => {
+                if let Some(auto) = links::parse_autolink(rest) {
+                    output.push_str(&ctx.wrap_link(&auto.display, &auto.target));
+                    index += auto.consumed;
+                } else {
+                    output.push('<');
                     index += 1;
                 }
             }
@@ -494,8 +576,12 @@ mod tests {
         let mut output = String::new();
         let mut chars = input.chars().peekable();
         while let Some(ch) = chars.next() {
-            if ch == '\x1b' {
-                if chars.peek() == Some(&'[') {
+            if ch != '\x1b' {
+                output.push(ch);
+                continue;
+            }
+            match chars.peek().copied() {
+                Some('[') => {
                     chars.next();
                     for c in chars.by_ref() {
                         if ('@'..='~').contains(&c) {
@@ -503,8 +589,22 @@ mod tests {
                         }
                     }
                 }
-            } else {
-                output.push(ch);
+                Some(']') => {
+                    chars.next();
+                    while let Some(c) = chars.next() {
+                        if c == '\x07' {
+                            break;
+                        }
+                        if c == '\x1b' && chars.peek() == Some(&'\\') {
+                            chars.next();
+                            break;
+                        }
+                    }
+                }
+                Some('\\') => {
+                    chars.next();
+                }
+                _ => {}
             }
         }
         output
@@ -654,5 +754,126 @@ mod tests {
         let markdown = "| Fórmula | Valor |\n|---|---|\n| $x^2$ | 1 |\n";
         let plain = render_plain(markdown);
         assert!(plain.contains("│x²"), "salida:\n{plain}");
+    }
+
+    #[test]
+    fn links_show_visible_url_and_osc8_hyperlink() {
+        let markdown = "Visita [Rust](https://www.rust-lang.org) ahora.\n";
+        let (raw, warnings) = render_ansi(markdown, 80);
+        assert!(warnings.is_empty());
+        let plain = strip_ansi(&raw);
+        assert_eq!(
+            plain.trim_end(),
+            "Visita Rust (https://www.rust-lang.org) ahora."
+        );
+        let open = "\x1b]8;;https://www.rust-lang.org\x1b\\";
+        let close = "\x1b]8;;\x1b\\";
+        let open_pos = raw.find(open).expect("falta OSC 8 de apertura");
+        let label_pos = raw.find("Rust").unwrap();
+        let close_pos = raw.find(close).expect("falta OSC 8 de cierre");
+        assert!(
+            open_pos < label_pos && label_pos < close_pos,
+            "raw: {raw:?}"
+        );
+        assert!(!raw.contains('\u{2060}') && !raw.contains('\u{200B}'));
+    }
+
+    #[test]
+    fn images_are_rendered_as_links_to_the_image() {
+        let markdown = "![logo](https://example.com/logo.png)\n";
+        let (raw, _) = render_ansi(markdown, 80);
+        let plain = strip_ansi(&raw);
+        assert_eq!(plain.trim_end(), "logo (https://example.com/logo.png)");
+        assert!(raw.contains("\x1b]8;;https://example.com/logo.png\x1b\\"));
+        assert!(!plain.contains("!["), "salida:\n{plain}");
+
+        let empty_alt = render_plain("![](https://example.com/foto.png)\n");
+        assert_eq!(empty_alt.trim_end(), "https://example.com/foto.png");
+    }
+
+    #[test]
+    fn reference_links_and_images_resolve_and_definitions_are_hidden() {
+        let markdown = "Ver [Docs][docs], [docs][] y [Docs], también ![foto][img].\n\n[docs]: https://example.com/docs \"Docs\"\n[img]: https://example.com/foto.png\n";
+        let (raw, _) = render_ansi(markdown, 200);
+        let plain = strip_ansi(&raw);
+        assert!(
+            plain.contains(
+                "Ver Docs (https://example.com/docs), docs (https://example.com/docs) y Docs (https://example.com/docs), también foto (https://example.com/foto.png)."
+            ),
+            "salida:\n{plain}"
+        );
+        assert!(!plain.contains("[docs]:"), "salida:\n{plain}");
+        assert!(!plain.contains("[img]:"), "salida:\n{plain}");
+        assert!(raw.contains("\x1b]8;;https://example.com/docs\x1b\\"));
+        assert!(raw.contains("\x1b]8;;https://example.com/foto.png\x1b\\"));
+    }
+
+    #[test]
+    fn autolinks_and_emails_are_clickable() {
+        let markdown = "<https://example.org> y <ana@example.com>\n";
+        let (raw, _) = render_ansi(markdown, 80);
+        let plain = strip_ansi(&raw);
+        assert_eq!(plain.trim_end(), "https://example.org y ana@example.com");
+        assert!(raw.contains("\x1b]8;;https://example.org\x1b\\"));
+        assert!(raw.contains("\x1b]8;;mailto:ana@example.com\x1b\\"));
+    }
+
+    #[test]
+    fn links_with_markdown_and_math_in_label_render_left() {
+        let markdown = "Mira [**Rust** y $x^2$](https://www.rust-lang.org).\n";
+        let plain = render_plain(markdown);
+        assert!(
+            plain.contains("Mira Rust y x² (https://www.rust-lang.org)."),
+            "salida:\n{plain}"
+        );
+    }
+
+    #[test]
+    fn links_and_images_in_tables_and_across_lines_work() {
+        let markdown = "| Enlace | Imagen |\n|---|---|\n| [Tabla](https://example.com/tabla) | ![foto](https://example.com/foto.png) |\n";
+        let (raw, _) = render_ansi(markdown, 80);
+        let plain = strip_ansi(&raw);
+        assert!(
+            plain.contains("Tabla (https://example.com/tabla)"),
+            "salida:\n{plain}"
+        );
+        assert!(
+            plain.contains("foto (https://example.com/foto.png)"),
+            "salida:\n{plain}"
+        );
+        assert!(
+            plain.lines().any(|line| line.starts_with("│Tabla")),
+            "salida:\n{plain}"
+        );
+        assert!(raw.contains("\x1b]8;;https://example.com/tabla\x1b\\"));
+        assert!(raw.contains("\x1b]8;;https://example.com/foto.png\x1b\\"));
+    }
+
+    #[test]
+    fn links_and_images_inside_code_are_not_transformed() {
+        let markdown = "`[no](https://no.example)` y `![no](https://no.example/x.png)`\n\n```text\n[no](https://no.example)\n![no](https://no.example/x.png)\n```\n";
+        let (raw, _) = render_ansi(markdown, 80);
+        let plain = strip_ansi(&raw);
+        assert!(!raw.contains("\x1b]8;;"), "raw: {raw:?}");
+        assert!(
+            plain.contains("[no](https://no.example)"),
+            "salida:\n{plain}"
+        );
+        assert!(
+            plain.contains("![no](https://no.example/x.png)"),
+            "salida:\n{plain}"
+        );
+    }
+
+    #[test]
+    fn link_url_with_parentheses_and_title_is_parsed() {
+        let markdown = "[Wiki](https://es.wikipedia.org/wiki/Rust_(lenguaje) \"Rust\")\n";
+        let (raw, _) = render_ansi(markdown, 120);
+        let plain = strip_ansi(&raw);
+        assert_eq!(
+            plain.trim_end(),
+            "Wiki (https://es.wikipedia.org/wiki/Rust_(lenguaje))"
+        );
+        assert!(raw.contains("\x1b]8;;https://es.wikipedia.org/wiki/Rust_(lenguaje)\x1b\\"));
     }
 }

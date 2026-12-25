@@ -50,8 +50,23 @@ term e 3                     # edita la entrada 3 con el editor elegido
   diagrama Unicode (flowchart, sequence, state, class, pie, ER, gantt, etc.)
   ajustado al ancho de la terminal. Si el diagrama no es válido se muestra el
   código original como bloque de código, avisando por stderr.
+- **Enlaces e imágenes**:
+  - `[texto](url)` y `[texto](url "título")` se muestran como
+    `texto (url)` con un hipervínculo OSC 8 clicable (en terminales
+    compatibles) y la URL visible.
+  - Las imágenes `![alt](url)` se presentan como enlaces hacia la imagen:
+    `alt (url)` clicable; si no hay texto alternativo se muestra la URL.
+  - Se soportan enlaces por referencia `[texto][ref]`, `[texto][]`,
+    `[texto]` e imágenes `![alt][ref]`, con definiciones
+    `[ref]: url "título"` (las líneas de definición no se muestran).
+  - También se convierten en enlaces los autolinks `<https://...>` y
+    `<correo@dominio>`.
+  - Funciona en párrafos, listas, tablas y títulos, y admite formato o
+    matemáticas inline en el texto del enlace. Los code spans y bloques de
+    código no se transforman.
 - Con `--raw` o cuando la salida está redirigida se imprime el markdown tal
-  cual, sin transformar las matemáticas ni los diagramas Mermaid.
+  cual, sin transformar las matemáticas ni los diagramas Mermaid ni los
+  enlaces e imágenes.
 
 ### Editores
 
