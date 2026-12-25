@@ -276,7 +276,7 @@ pub fn edit_entry(home: &Path, id: u64) -> Result<()> {
     Ok(())
 }
 
-/// Implementa `term remove <id>`: quita la entrada de `index.json` y borra su
+/// Implementa `term rm <id>`: quita la entrada de `index.json` y borra su
 /// archivo `.md`.
 pub fn remove_entry(home: &Path, id: u64) -> Result<()> {
     let mut entries = index::load(home)?;

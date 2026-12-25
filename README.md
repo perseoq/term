@@ -18,7 +18,7 @@ term new -l r -f "Rust.md"   # crea el archivo, lo registra y lo abre en el edit
 term new --letter r --file "Rust.md"  # forma larga equivalente
 term new r "Rust.md"         # forma posicional (o `term new r`: pide el archivo)
 term e 3                     # edita la entrada 3 con el editor elegido (o -i/--id)
-term remove 3                # quita la entrada 3 del índice y borra su .md
+term rm 3                    # quita la entrada 3 del índice y borra su .md
 ```
 
 Las opciones aceptan sus formas corta y larga (`-r/--raw`, `-q/--query`,
@@ -122,6 +122,7 @@ Las formas posicionales anteriores (`term list r`, `term editor nano`,
 
 - La ruta del contenido es `~/.term/terms/<letter>/<file>`.
 - Los `id` son numéricos, estables y autoincrementales (`max(id) + 1`).
+- `term rm <id>` elimina la entrada de `index.json` y borra su archivo `.md`.
 - `aliases`, `tags`, `created_at` y `updated_at` son opcionales al leer.
 - `config.json`: `{ "editor": "nano" }`.
 - `TERM_HOME` permite cambiar `~/.term` por otro directorio (útil para pruebas).
@@ -144,7 +145,7 @@ Las formas posicionales anteriores (`term list r`, `term editor nano`,
 
 ## Notas
 
-- `editor`, `list`, `new`, `e`, `remove` y `help` son subcomandos. Para buscar un término
+- `editor`, `list`, `new`, `e`, `rm` y `help` son subcomandos. Para buscar un término
   que coincida exactamente con uno de ellos usa `%...%` (por ejemplo
   `term "%editor%"`).
 - Un argumento formado solo por dígitos se interpreta siempre como `id`.
