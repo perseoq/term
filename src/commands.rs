@@ -276,6 +276,34 @@ pub fn edit_entry(home: &Path, id: u64) -> Result<()> {
     Ok(())
 }
 
+/// Implementa `term remove <id>`: quita la entrada de `index.json` y borra su
+/// archivo `.md`.
+pub fn remove_entry(home: &Path, id: u64) -> Result<()> {
+    let mut entries = index::load(home)?;
+    let Some(position) = entries.iter().position(|entry| entry.id == id) else {
+        bail!("No existe la entrada con id {id}");
+    };
+    let entry = entries.remove(position);
+    let path = paths::entry_file(home, &entry);
+
+    match std::fs::remove_file(&path) {
+        Ok(()) => {}
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => {
+            return Err(error).with_context(|| {
+                format!(
+                    "No se pudo borrar el archivo de la entrada {id}: {}",
+                    path.display()
+                )
+            });
+        }
+    }
+
+    index::save(home, &entries)?;
+    println!("Eliminado: {} (id {})", path.display(), id);
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -54,6 +54,12 @@ fn run(cli: Cli) -> anyhow::Result<()> {
             };
             commands::edit_entry(&home, id)
         }
+        Some(Command::Remove { id, id_opt }) => {
+            let Some(id) = id.or(id_opt) else {
+                anyhow::bail!("Indica el id de la entrada a eliminar (-i/--id o como argumento)");
+            };
+            commands::remove_entry(&home, id)
+        }
         None => match query {
             Some(query) => commands::query(&home, &query, raw),
             None => Ok(()),

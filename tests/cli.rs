@@ -319,6 +319,44 @@ fn new_accepts_long_and_abbreviated_flags() {
 }
 
 #[test]
+fn remove_deletes_entry_from_index_and_markdown_file() {
+    let dir = TempDir::new().unwrap();
+    let home = dir.path();
+    fixture(home);
+
+    // Un id inexistente no modifica nada.
+    let output = run(home, &["remove", "99"], None);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(stderr(&output).contains("No existe la entrada con id 99"));
+    assert_eq!(read_index(home).len(), 3);
+    assert!(home.join("terms/r/rust.md").exists());
+
+    let output = run(home, &["remove", "1"], None);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(stdout(&output).contains("Eliminado:"));
+    assert!(!home.join("terms/r/rust.md").exists());
+    assert!(home.join("terms/r/rust_avanzado.md").exists());
+    let ids: Vec<u64> = read_index(home)
+        .iter()
+        .map(|entry| entry["id"].as_u64().unwrap())
+        .collect();
+    assert_eq!(ids, vec![2, 3]);
+
+    let output = run(home, &["remove", "-i", "2"], None);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(!home.join("terms/r/rust_avanzado.md").exists());
+
+    let output = run(home, &["remove", "--id", "3"], None);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(!home.join("terms/p/python.md").exists());
+    assert!(read_index(home).is_empty());
+
+    // Quitar de nuevo el mismo id ahora falla.
+    let output = run(home, &["remove", "3"], None);
+    assert_eq!(output.status.code(), Some(1));
+}
+
+#[test]
 fn new_creates_file_registers_entry_and_opens_editor() {
     let dir = TempDir::new().unwrap();
     let home = dir.path();

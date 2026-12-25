@@ -91,6 +91,21 @@ pub enum Command {
         #[arg(short = 'i', long = "id", value_name = "ID")]
         id_opt: Option<u64>,
     },
+    /// Quita una entrada del índice y borra su archivo .md
+    #[command(group(
+        ArgGroup::new("remove_id_input")
+            .required(true)
+            .multiple(false)
+            .args(["id", "id_opt"])
+    ))]
+    Remove {
+        /// Id de la entrada a eliminar
+        #[arg(value_name = "ID")]
+        id: Option<u64>,
+        /// Id de la entrada a eliminar (forma con flag)
+        #[arg(short = 'i', long = "id", value_name = "ID")]
+        id_opt: Option<u64>,
+    },
 }
 
 #[cfg(test)]
@@ -202,6 +217,36 @@ mod tests {
                 file_opt: None,
             }) if l == "l"
         ));
+    }
+
+    #[test]
+    fn remove_accepts_positional_and_id_flag() {
+        let cli = Cli::try_parse_from(["term", "remove", "5"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::Remove { id: Some(5), .. })
+        ));
+
+        let cli = Cli::try_parse_from(["term", "remove", "-i", "6"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::Remove {
+                id_opt: Some(6),
+                ..
+            })
+        ));
+
+        let cli = Cli::try_parse_from(["term", "remove", "--id", "7"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::Remove {
+                id_opt: Some(7),
+                ..
+            })
+        ));
+
+        assert!(Cli::try_parse_from(["term", "remove"]).is_err());
+        assert!(Cli::try_parse_from(["term", "remove", "5", "-i", "6"]).is_err());
     }
 
     #[test]
