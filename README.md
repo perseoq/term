@@ -16,6 +16,7 @@ term editor                  # elige el editor entre los instalados
 term editor nano             # elige el editor directamente (o -e/--editor)
 term new -l r -f "Rust.md"   # crea el archivo, lo registra y lo abre en el editor
 term new --letter r --file "Rust.md"  # forma larga equivalente
+term new r "Rust.md"         # forma posicional (o `term new r`: pide el archivo)
 term e 3                     # edita la entrada 3 con el editor elegido (o -i/--id)
 ```
 
@@ -128,10 +129,14 @@ Las formas posicionales anteriores (`term list r`, `term editor nano`,
 
 ### `term new`
 
-- `-l, --letter <letra>`: una sola letra `a-z`; el archivo se guarda en
-  `~/.term/terms/<letra>/`.
-- `-f, --file <archivo>`: nombre del archivo; si no termina en `.md` se le
-  añade. Se rechazan rutas (`/`, `\`, `..`) y nombres vacíos u ocultos.
+- `-l, --letter <letra>` o primer argumento posicional: una sola letra `a-z`;
+  el archivo se guarda en `~/.term/terms/<letra>/`.
+- `-f, --file <archivo>` o segundo argumento posicional: nombre del archivo;
+  si no termina en `.md` se le añade. Se rechazan rutas (`/`, `\`, `..`) y
+  nombres vacíos u ocultos.
+- Las formas posicional y con flag se pueden mezclar (`term new -l r "Rust.md"`
+  o `term new r -f "Rust.md"`). Si falta la letra o el archivo, se piden por
+  terminal (`term new l` pregunta el nombre del archivo).
 - El título es el nombre del archivo sin `.md`.
 - Falla si el archivo ya existe o si ya hay una entrada en el índice para esa
   letra y archivo.

@@ -356,6 +356,38 @@ fn new_creates_file_registers_entry_and_opens_editor() {
 }
 
 #[test]
+fn new_accepts_positional_args_and_prompts_for_missing_values() {
+    let dir = TempDir::new().unwrap();
+    let home = dir.path();
+    write_config(home, "true");
+
+    let output = run(home, &["new", "r", "Posicional"], Some("\n"));
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(home.join("terms/r/Posicional.md").exists());
+
+    let output = run(home, &["new", "-l", "r", "Mixto"], Some("\n"));
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(home.join("terms/r/Mixto.md").exists());
+
+    let output = run(home, &["new", "r", "-f", "Mixto2"], Some("\n"));
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(home.join("terms/r/Mixto2.md").exists());
+
+    // `term new l`: pide el nombre del archivo que falta.
+    let output = run(home, &["new", "l"], Some("Preguntado\n\n"));
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(stdout(&output).contains("Nombre del archivo:"));
+    assert!(home.join("terms/l/Preguntado.md").exists());
+
+    // `term new` sin argumentos: pide letra y archivo.
+    let output = run(home, &["new"], Some("p\nAmbos\n\n"));
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(stdout(&output).contains("Letra (a-z):"));
+    assert!(stdout(&output).contains("Nombre del archivo:"));
+    assert!(home.join("terms/p/Ambos.md").exists());
+}
+
+#[test]
 fn new_rejects_duplicates_invalid_letters_and_invalid_names() {
     let dir = TempDir::new().unwrap();
     let home = dir.path();

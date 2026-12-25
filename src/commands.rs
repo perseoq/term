@@ -148,10 +148,38 @@ pub fn choose_editor(home: &Path, editor_name: Option<&str>) -> Result<()> {
     editor::select_editor(home, editor_name)
 }
 
-/// Implementa `term new -l <letra> -f "<archivo>".md`.
-pub fn new_entry(home: &Path, letter_arg: &str, file_arg: &str) -> Result<()> {
-    let letter = validate_letter(letter_arg)?;
-    let file = normalize_file_name(file_arg)?;
+fn prompt_value(prompt: &str, missing_message: &str) -> Result<String> {
+    print!("{prompt}");
+    io::stdout().flush().ok();
+    let mut line = String::new();
+    let read = io::stdin()
+        .read_line(&mut line)
+        .with_context(|| "No se pudo leer la entrada estándar")?;
+    if read == 0 {
+        bail!("{missing_message}");
+    }
+    Ok(line.trim_end_matches(['\n', '\r']).to_string())
+}
+
+/// Implementa `term new` con letra y archivo posicionales o con
+/// `-l/--letter` y `-f/--file`. Si falta alguno, lo pide por terminal.
+pub fn new_entry(home: &Path, letter_arg: Option<&str>, file_arg: Option<&str>) -> Result<()> {
+    let letter_arg = match letter_arg {
+        Some(value) => value.to_string(),
+        None => prompt_value(
+            "Letra (a-z): ",
+            "Falta la letra: usa -l/--letter o indícala como primer argumento",
+        )?,
+    };
+    let file_arg = match file_arg {
+        Some(value) => value.to_string(),
+        None => prompt_value(
+            "Nombre del archivo: ",
+            "Falta el nombre del archivo: usa -f/--file o indícalo como segundo argumento",
+        )?,
+    };
+    let letter = validate_letter(&letter_arg)?;
+    let file = normalize_file_name(&file_arg)?;
     let title = file
         .strip_suffix(".md")
         .expect("normalize_file_name siempre termina en .md")

@@ -63,12 +63,18 @@ pub enum Command {
     },
     /// Crea una entrada nueva y la abre en el editor
     New {
+        /// Letra (a-z) donde se guardará el archivo (forma posicional)
+        #[arg(value_name = "LETRA")]
+        letter: Option<String>,
+        /// Nombre del archivo, sin o con .md (forma posicional)
+        #[arg(value_name = "ARCHIVO")]
+        file: Option<String>,
         /// Letra (a-z) donde se guardará el archivo
         #[arg(short = 'l', long = "letter", value_name = "LETRA")]
-        letter: String,
+        letter_opt: Option<String>,
         /// Nombre del archivo (se añade .md si falta)
         #[arg(short = 'f', long = "file", value_name = "ARCHIVO")]
-        file: String,
+        file_opt: Option<String>,
     },
     /// Edita una entrada por id
     #[command(group(
@@ -100,9 +106,13 @@ mod tests {
         ] {
             let cli = Cli::try_parse_from(args).unwrap();
             match cli.command {
-                Some(Command::New { letter, file }) => {
-                    assert_eq!(letter, "r");
-                    assert_eq!(file, "Rust");
+                Some(Command::New {
+                    letter_opt,
+                    file_opt,
+                    ..
+                }) => {
+                    assert_eq!(letter_opt.as_deref(), Some("r"));
+                    assert_eq!(file_opt.as_deref(), Some("Rust"));
                 }
                 other => panic!("se esperaba New, llegó {other:?}"),
             }
@@ -146,6 +156,52 @@ mod tests {
 
         let cli = Cli::try_parse_from(["term", "e", "9"]).unwrap();
         assert!(matches!(cli.command, Some(Command::E { id: Some(9), .. })));
+    }
+
+    #[test]
+    fn new_accepts_positional_and_mixed_forms() {
+        let cli = Cli::try_parse_from(["term", "new", "r", "Rust"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::New {
+                letter: Some(ref l),
+                file: Some(ref f),
+                ..
+            }) if l == "r" && f == "Rust"
+        ));
+
+        let cli = Cli::try_parse_from(["term", "new", "-l", "r", "Rust"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::New {
+                letter: Some(ref l),
+                file: None,
+                letter_opt: Some(ref lo),
+                file_opt: None,
+            }) if l == "Rust" && lo == "r"
+        ));
+
+        let cli = Cli::try_parse_from(["term", "new", "r", "-f", "Rust"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::New {
+                letter: Some(ref l),
+                file: None,
+                letter_opt: None,
+                file_opt: Some(ref fo),
+            }) if l == "r" && fo == "Rust"
+        ));
+
+        let cli = Cli::try_parse_from(["term", "new", "l"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::New {
+                letter: Some(ref l),
+                file: None,
+                letter_opt: None,
+                file_opt: None,
+            }) if l == "l"
+        ));
     }
 
     #[test]
