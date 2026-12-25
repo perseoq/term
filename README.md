@@ -1,6 +1,7 @@
-[![Ver en GitHub](https://shields.io)](https://github.com)
-[![Descargar DEB](https://github.com/perseoq/term/releases/download/v0.1.0/term_0.1.0-1_amd64.deb)
-[![Descargar RPM](https://github.com/perseoq/term/releases/download/v0.1.0/term-0.1.0-1.x86_64.rpm) 
+[![Ver en GitHub](https://shields.io)](https://github.com/perseoq/term)
+[![Descargar DEB](https://shields.io)](https://github.com/perseoq/term/releases/download/v0.1.0/term_0.1.0-1_amd64.deb)
+[![Descargar RPM](https://shields.io)](https://github.com/perseoq/term/releases/download/v0.1.0/term-0.1.0-1.x86_64.rpm)
+
 
 # term
 
