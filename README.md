@@ -1,4 +1,4 @@
-[![GitHub Repo](https://img.shields.io/badge/github-repo-brightgreen?style=for-the-badge)](https://github.com)
+[![GitHub Repo](https://img.shields.io/badge/github-repo-brightgreen?style=for-the-badge)](https://github.com/perseoq/term)
 [![Download DEB](https://img.shields.io/badge/download-deb-pink?style=for-the-badge)](https://github.com/perseoq/term/releases/download/v0.1.0/term_0.1.0-1_amd64.deb)
 [![Download RPM](https://img.shields.io/badge/download-rpm-red?style=for-the-badge)](https://github.com/perseoq/term/releases/download/v0.1.0/term-0.1.0-1.x86_64.rpm)
 
