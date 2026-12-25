@@ -1,3 +1,7 @@
+[![Ver en GitHub](https://shields.io)](https://github.com)
+[![Descargar DEB](https://github.com/perseoq/term/releases/download/v0.1.0/term_0.1.0-1_amd64.deb)
+[![Descargar RPM](https://github.com/perseoq/term/releases/download/v0.1.0/term-0.1.0-1.x86_64.rpm) 
+
 # term
 
 CLI en Rust para consultar y gestionar contenido markdown almacenado en `~/.term`.
