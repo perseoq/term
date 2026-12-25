@@ -13,8 +13,11 @@ path = "src/main.rs"
 anyhow = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 clap = { version = "4", features = ["derive"] }
+mermaid-text = "0.58"
+rust-latex-parser = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+term-maths = "1"
 termimad = "0.35"
 unicode-normalization = "0.1"
 

@@ -34,7 +34,24 @@ term e 3                     # edita la entrada 3 con el editor elegido
 
 - En una terminal (TTY) el markdown se renderiza con estilos ANSI (títulos,
   negritas, listas, código, citas, etc.).
-- Con `--raw` o cuando la salida está redirigida se imprime el markdown tal cual.
+- **Todo queda alineado a la izquierda**: títulos, párrafos, listas, tablas
+  (incluidas cabeceras y columnas con `:---:` o `---:`) y bloques de código.
+  No se centra nada.
+- **Matemáticas tipo MathJax/LaTeX** (render Unicode 2D, sin navegador):
+  - En línea: `$...$` y `\(...\)`. Las expresiones con fracciones, raíces,
+    sumatorias, integrales o matrices se linealizan en una sola línea.
+  - En bloque: `$$...$$`, `\[...\]` y entornos sueltos como `equation`,
+    `align`, `align*`, `aligned`, `gather`, `gathered`, `split`, `multline`
+    o `eqnarray`. Se admite `\\` para separar filas y `&` para alinear
+    columnas; el resultado se imprime tal cual, empezando en la columna 0.
+  - Se respetan los code spans (`...`) y los bloques de código: ahí no se
+    interpreta el `$` ni `\(`.
+- **Mermaid**: un bloque con valla ```` ```mermaid ```` se convierte en un
+  diagrama Unicode (flowchart, sequence, state, class, pie, ER, gantt, etc.)
+  ajustado al ancho de la terminal. Si el diagrama no es válido se muestra el
+  código original como bloque de código, avisando por stderr.
+- Con `--raw` o cuando la salida está redirigida se imprime el markdown tal
+  cual, sin transformar las matemáticas ni los diagramas Mermaid.
 
 ### Editores
 
