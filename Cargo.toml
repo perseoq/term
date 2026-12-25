@@ -23,3 +23,28 @@ unicode-normalization = "0.1"
 
 [dev-dependencies]
 tempfile = "3"
+
+[package.metadata.deb]
+maintainer = "perseoq <rodrigoqyt@gmail.com>"
+copyright = "2026, perseoq"
+section = "utils"
+priority = "optional"
+depends = "libc6, libgcc-s1"
+extended-description = "CLI en Rust para consultar y gestionar contenido markdown almacenado en ~/.term, con render ANSI alineado a la izquierda, soporte MathJax/LaTeX, Mermaid, enlaces e imágenes."
+assets = [
+    ["target/release/term", "usr/bin/", "755"],
+    ["README.md", "usr/share/doc/term/README.md", "644"],
+]
+
+[package.metadata.generate-rpm]
+name = "term"
+summary = "CLI para consultar y gestionar contenido markdown en ~/.term"
+license = "MIT"
+vendor = "perseoq"
+group = "Applications/System"
+url = "https://github.com/perseoq/term"
+description = "CLI en Rust para consultar y gestionar contenido markdown almacenado en ~/.term, con render ANSI alineado a la izquierda, soporte MathJax/LaTeX, Mermaid, enlaces e imágenes."
+assets = [
+    { source = "target/release/term", dest = "/usr/bin/term", mode = "755" },
+    { source = "README.md", dest = "/usr/share/doc/term/README.md", mode = "644", doc = true },
+]

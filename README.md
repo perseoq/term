@@ -157,3 +157,21 @@ cargo test
 cargo build --release
 install -m 755 target/release/term ~/.local/bin/term
 ```
+
+## Paquetes `.deb` y `.rpm`
+
+Cada release de GitHub incluye paquetes para Linux x86_64 generados con
+`cargo-deb` y `cargo-generate-rpm`:
+
+```sh
+sudo apt install ./term_0.1.0-1_amd64.deb      # Debian/Ubuntu
+sudo dnf install ./term-0.1.0-1.x86_64.rpm      # Fedora/RHEL
+```
+
+Para regenerarlos en local:
+
+```sh
+cargo build --release
+cargo deb --no-build
+cargo generate-rpm
+```
