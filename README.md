@@ -1,0 +1,112 @@
+# term
+
+CLI en Rust para consultar y gestionar contenido markdown almacenado en `~/.term`.
+
+## Uso rápido
+
+```sh
+term "rust"                  # lista coincidencias por título/alias: id  título
+term "%contiene%"            # busca subcadena en título/alias y en el contenido
+term 3                       # imprime el markdown de la entrada 3
+term --raw 3                 # lo imprime sin renderizar
+term list r                  # lista las entradas de la letra r
+term list                    # lista todas las entradas
+term editor                  # elige el editor entre los instalados
+term editor nano             # elige el editor directamente
+term new -l r -f "Rust.md"   # crea el archivo, lo registra y lo abre en el editor
+term e 3                     # edita la entrada 3 con el editor elegido
+```
+
+### Búsqueda
+
+- `term "<término o frase>"` busca en `title` y `aliases` (sin distinguir
+  mayúsculas ni acentos). Las coincidencias exactas se listan primero y luego
+  las parciales (subcadena), ordenadas por `id` dentro de cada grupo.
+- `term "%contiene%"` busca la subcadena entre `%...%` en `title`, `aliases`
+  y en el contenido de los `.md`. Primero lista las coincidencias por
+  título/alias y después las que solo aparecen en el contenido.
+- Toda búsqueda por texto lista `id  título`, **aunque haya una sola
+  coincidencia**. Nunca imprime el contenido directamente.
+- `term <id>` (argumento numérico) es lo único que imprime el markdown.
+- Si no hay resultados se muestra un mensaje por stderr y se sale con código 1.
+
+### Render
+
+- En una terminal (TTY) el markdown se renderiza con estilos ANSI (títulos,
+  negritas, listas, código, citas, etc.).
+- Con `--raw` o cuando la salida está redirigida se imprime el markdown tal cual.
+
+### Editores
+
+- `term editor` detecta los editores instalados: primero `$VISUAL` y `$EDITOR`
+  (si son ejecutables), y luego `nvim`, `vim`, `nano`, `micro`, `hx`, `helix`,
+  `emacs`, `mcedit`, `joe` y `vi` en `PATH`. Muestra un menú numerado y guarda
+  la elección en `~/.term/config.json`.
+- `term editor <nombre>` guarda el editor sin mostrar el menú.
+- `term new` y `term e <id>` usan el editor configurado. Si no hay ninguno
+  configurado, lanzan antes el menú de selección.
+- En `term new ...`, tras crear el archivo y registrarlo, se pulsa Enter para
+  empezar a editar.
+
+## Datos
+
+```
+~/.term/
+├── index.json                # lista de contenidos (array de entradas)
+├── config.json               # editor elegido
+└── terms/
+    ├── p/
+    │   └── Python.md
+    └── r/
+        └── Rust.md
+```
+
+`~/.term/index.json`:
+
+```json
+[
+  {
+    "id": 1,
+    "title": "Rust",
+    "letter": "r",
+    "file": "Rust.md",
+    "aliases": ["rustlang"],
+    "tags": ["lenguaje"],
+    "created_at": "2026-12-25T15:00:00Z",
+    "updated_at": "2026-12-25T15:00:00Z"
+  }
+]
+```
+
+- La ruta del contenido es `~/.term/terms/<letter>/<file>`.
+- Los `id` son numéricos, estables y autoincrementales (`max(id) + 1`).
+- `aliases`, `tags`, `created_at` y `updated_at` son opcionales al leer.
+- `config.json`: `{ "editor": "nano" }`.
+- `TERM_HOME` permite cambiar `~/.term` por otro directorio (útil para pruebas).
+- Si `index.json` no existe o está vacío se trata como una lista vacía.
+  Los archivos se escriben de forma atómica (temporal + `rename`).
+
+### `term new`
+
+- `-l, --letter <letra>`: una sola letra `a-z`; el archivo se guarda en
+  `~/.term/terms/<letra>/`.
+- `-f, --file <archivo>`: nombre del archivo; si no termina en `.md` se le
+  añade. Se rechazan rutas (`/`, `\`, `..`) y nombres vacíos u ocultos.
+- El título es el nombre del archivo sin `.md`.
+- Falla si el archivo ya existe o si ya hay una entrada en el índice para esa
+  letra y archivo.
+
+## Notas
+
+- `editor`, `list`, `new`, `e` y `help` son subcomandos. Para buscar un término
+  que coincida exactamente con uno de ellos usa `%...%` (por ejemplo
+  `term "%editor%"`).
+- Un argumento formado solo por dígitos se interpreta siempre como `id`.
+
+## Compilar, probar e instalar
+
+```sh
+cargo test
+cargo build --release
+install -m 755 target/release/term ~/.local/bin/term
+```
